@@ -4,6 +4,7 @@ import { streamSimple } from "@mariozechner/pi-ai";
 
 import type { OpenClawConfig } from "../../config/config.js";
 import { log } from "./logger.js";
+import { createOllamaAwareStreamFn, shouldDisableStreamingForTools } from "./ollama-stream.js";
 
 /**
  * Resolve provider-specific extra params from model config.
@@ -81,6 +82,7 @@ function createStreamFnWithExtraParams(
 
 /**
  * Apply extra params (like temperature) to an agent's streamFn.
+ * Also applies Ollama-aware stream handling for providers with streamToolCalls: false.
  *
  * @internal Exported for testing
  */
@@ -91,6 +93,15 @@ export function applyExtraParamsToAgent(
   modelId: string,
   extraParamsOverride?: Record<string, unknown>,
 ): void {
+  // Only wrap with Ollama-aware stream handling if provider has streamToolCalls disabled
+  if (shouldDisableStreamingForTools({ cfg, provider })) {
+    agent.streamFn = createOllamaAwareStreamFn({
+      cfg,
+      provider,
+      baseStreamFn: agent.streamFn,
+    });
+  }
+
   const extraParams = resolveExtraParams({
     cfg,
     provider,
